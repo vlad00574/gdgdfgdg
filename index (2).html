@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArmsCase — Апгрейдер скинов CS2</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div class="header-left">
+        <div class="logo">ARMS<span>CASE</span></div>
+        <nav class="main-nav">
+            <button class="nav-btn active" data-tab="upgrade" onclick="switchTab('upgrade')">⚡ Апгрейд</button>
+            <button class="nav-btn" data-tab="cases" onclick="switchTab('cases')">📦 Кейсы</button>
+            <button class="nav-btn" data-tab="contracts" onclick="switchTab('contracts')">📜 Контракты</button>
+        </nav>
+    </div>
+    <div class="header-right">
+        <div class="live-badge"><span class="dot"></span> Онлайн: <span id="onlineCount">412</span></div>
+        <div class="balance-box">
+            <span id="balance">5000</span> ₽
+            <button class="btn-add" onclick="addBalance()">+1000 ₽</button>
+        </div>
+    </div>
+</header>
+
+<!-- Лента живых апгрейдов -->
+<div class="live-feed" id="liveFeed"></div>
+
+<main>
+    <!-- ВКЛАДКА 1: АПГРЕЙДЕР -->
+    <section id="tab-upgrade" class="tab-content active">
+        <div class="upgrader-arena">
+            <!-- Левый блок: Ставка -->
+            <div class="slot-card bet-slot">
+                <div class="slot-label">ВАША СТАВКА</div>
+                <div class="slot-visual" id="betVisual">
+                    <div class="slot-placeholder">Выберите скин из инвентаря или добавьте баланс</div>
+                </div>
+                <div class="balance-bet-control">
+                    <div class="bet-slider-header">
+                        <span>Добавить с баланса:</span>
+                        <span class="accent-val"><span id="balanceBetVal">0</span> ₽</span>
+                    </div>
+                    <input type="range" id="balanceBetSlider" min="0" max="5000" step="50" value="0" oninput="onBalanceSliderChange(this.value)">
+                    <div class="quick-bets">
+                        <button onclick="setBalanceBetPercent(0)">0%</button>
+                        <button onclick="setBalanceBetPercent(25)">25%</button>
+                        <button onclick="setBalanceBetPercent(50)">50%</button>
+                        <button onclick="setBalanceBetPercent(100)">MAX</button>
+                    </div>
+                </div>
+                <div class="slot-footer">
+                    Общая ставка: <strong id="totalBetAmount">0 ₽</strong>
+                </div>
+            </div>
+
+            <!-- Центр: Колесо шанса -->
+            <div class="wheel-center">
+                <div class="wheel-box">
+                    <svg class="wheel-svg" viewBox="0 0 260 260">
+                        <circle class="wheel-bg" cx="130" cy="130" r="108"></circle>
+                        <circle class="wheel-sector" id="wheelSector" cx="130" cy="130" r="108"
+                                stroke-dasharray="0 678.58" transform="rotate(-90 130 130)"></circle>
+                    </svg>
+                    <div class="wheel-pointer-ring" id="wheelPointer">
+                        <div class="pointer-arrow">▼</div>
+                    </div>
+                    <div class="wheel-inner">
+                        <div class="chance-value" id="chanceDisplay">0.00%</div>
+                        <div class="chance-sub" id="multiplierDisplay">x0.00</div>
+                        <div class="wheel-status" id="wheelStatus">ШАНС АПГРЕЙДА</div>
+                    </div>
+                </div>
+
+                <div class="multipliers-bar">
+                    <button onclick="selectByMultiplier(1.5)">1.5x</button>
+                    <button onclick="selectByMultiplier(2)">2x</button>
+                    <button onclick="selectByMultiplier(5)">5x</button>
+                    <button onclick="selectByMultiplier(10)">10x</button>
+                    <button onclick="selectByMultiplier(20)">20x</button>
+                </div>
+
+                <button class="btn-upgrade-main" id="upgradeBtn" onclick="startUpgrade()" disabled>АПГРЕЙД</button>
+            </div>
+
+            <!-- Правый блок: Желаемый скин -->
+            <div class="slot-card target-slot">
+                <div class="slot-label">ЖЕЛАЕМЫЙ СКИН</div>
+                <div class="slot-visual" id="targetVisual">
+                    <div class="slot-placeholder">Выберите желаемый предмет справа снизу</div>
+                </div>
+                <div class="target-info" id="targetInfoBox">
+                    <div class="target-hint">Максимальный шанс апгрейда: <strong>75%</strong></div>
+                </div>
+                <div class="slot-footer">
+                    Стоимость цели: <strong id="targetAmount">0 ₽</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Нижние панели: Инвентарь игрока и Каталог целей -->
+        <div class="upgrader-panels">
+            <div class="panel-box">
+                <div class="panel-header">
+                    <h3>Ваш инвентарь (<span id="invCount">0</span>)</h3>
+                    <button class="btn-small-danger" onclick="sellAllInventory()">Продать всё</button>
+                </div>
+                <div class="items-grid" id="upgradeInvGrid"></div>
+            </div>
+
+            <div class="panel-box">
+                <div class="panel-header">
+                    <h3>Выберите желаемый скин</h3>
+                    <div class="filter-controls">
+                        <input type="text" id="searchTarget" placeholder="Поиск скина..." oninput="renderTargetCatalog()">
+                        <select id="sortTarget" onchange="renderTargetCatalog()">
+                            <option value="asc">Сначала дешёвые</option>
+                            <option value="desc">Сначала дорогие</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="items-grid" id="targetCatalogGrid"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ВКЛАДКА 2: КЕЙСЫ -->
+    <section id="tab-cases" class="tab-content hidden">
+        <h2 class="section-title">Кейсы CS2 для пополнения инвентаря</h2>
+        <div class="cases-grid" id="casesGrid"></div>
+
+        <div class="roulette-section hidden" id="rouletteSection">
+            <div class="roulette-header">
+                <h3 id="currentCaseTitle">Кейс</h3>
+                <button class="btn-close" onclick="closeRoulette()">✕ Закрыть</button>
+            </div>
+            <div class="roulette-wrapper">
+                <div class="roulette-pointer"></div>
+                <div class="roulette-track" id="rouletteTrack"></div>
+            </div>
+            <div class="roulette-controls">
+                <button class="btn-spin" id="spinBtn" onclick="spinCase()">Открыть за <span id="spinPrice">0</span> ₽</button>
+            </div>
+            <div class="win-banner hidden" id="winBanner">
+                <p>Выпал предмет:</p>
+                <h4 id="wonItemName">Скин</h4>
+                <div class="win-actions">
+                    <button class="btn-keep" onclick="keepCaseItem()">В инвентарь (для апгрейда)</button>
+                    <button class="btn-sell" onclick="sellCaseItem()">Продать за <span id="wonItemPrice">0</span> ₽</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ВКЛАДКА 3: КОНТРАКТЫ -->
+    <section id="tab-contracts" class="tab-content hidden">
+        <div class="contract-box">
+            <h2>Контракт обмена (от 3 до 10 скинов)</h2>
+            <p class="contract-desc">Выберите минимум 3 скина из инвентаря, чтобы скрафтить один случайный скин стоимостью от 50% до 250% от суммы контракта.</p>
+            <div class="contract-slots" id="contractSlots"></div>
+            <div class="contract-summary">
+                <span>Выбрано предметов: <strong id="contractCount">0</strong> / 10</span>
+                <span>Сумма контракта: <strong id="contractSum">0 ₽</strong></span>
+                <button class="btn-upgrade-main" id="craftBtn" onclick="executeContract()" disabled>ПОДПИСАТЬ КОНТРАКТ</button>
+            </div>
+            <div class="items-grid" id="contractInvGrid" style="margin-top: 20px;"></div>
+        </div>
+    </section>
+</main>
+
+<script>
+    // Каталог предметов CS2
+    const skinsDatabase = [
+        { id: 's1', name: 'P250 | Sand Dune', price: 50, rarity: 'blue', icon: '🔫' },
+        { id: 's2', name: 'Nova | Dark Sigil', price: 85, rarity: 'blue', icon: '🔫' },
+        { id: 's3', name: 'Glock-18 | Oxide Blaze', price: 140, rarity: 'blue', icon: '🔫' },
+        { id: 's4', name: 'USP-S | Ticket to Hell', price: 250, rarity: 'purple', icon: '🎯' },
+        { id: 's5', name: 'M4A1-S | Night Terror', price: 390, rarity: 'purple', icon: '🎯' },
+        { id: 's6', name: 'AK-47 | Slate', price: 550, rarity: 'purple', icon: '🎯' },
+        { id: 's7', name: 'AWP | Atheris', price: 850, rarity: 'pink', icon: '🔭' },
+        { id: 's8', name: 'M4A4 | Neo-Noir', price: 1350, rarity: 'pink', icon: '🔭' },
+        { id: 's9', name: 'USP-S | Printstream', price: 2400, rarity: 'red', icon: '🔥' },
+        { id: 's10', name: 'Desert Eagle | Blaze', price: 4200, rarity: 'red', icon: '🔥' },
+        { id: 's11', name: 'AK-47 | Vulcan', price: 6800, rarity: 'red', icon: '🔥' },
+        { id: 's12', name: 'AWP | Asiimov', price: 9500, rarity: 'red', icon: '🔥' },
+        { id: 's13', name: '★ Gut Knife | Doppler', price: 14500, rarity: 'gold', icon: '🗡️' },
+        { id: 's14', name: '★ Bayonet | Tiger Tooth', price: 26000, rarity: 'gold', icon: '🗡️' },
+        { id: 's15', name: '★ Karambit | Fade', price: 48000, rarity: 'gold', icon: '🗡️' },
+        { id: 's16', name: '★ Butterfly Knife | Lore', price: 75000, rarity: 'gold', icon: '🗡️' },
+        { id: 's17', name: 'AWP | Dragon Lore', price: 150000, rarity: 'gold', icon: '🐉' }
+    ];
+
+    const casesData = [
+        {
+            id: 'starter',
+            name: 'Arms Starter',
+            price: 200,
+            icon: '📦',
+            items: [
+                { ...skinsDatabase[0], chance: 40 },
+                { ...skinsDatabase[1], chance: 30 },
+                { ...skinsDatabase[3], chance: 18 },
+                { ...skinsDatabase[5], chance: 9 },
+                { ...skinsDatabase[7], chance: 3 }
+            ]
+        },
+        {
+            id: 'pro',
+            name: 'Upgrade Fuel',
+            price: 750,
+            icon: '⚡',
+            items: [
+                { ...skinsDatabase[3], chance: 38 },
+                { ...skinsDatabase[5], chance: 32 },
+                { ...skinsDatabase[7], chance: 18 },
+                { ...skinsDatabase[8], chance: 9 },
+                { ...skinsDatabase[10], chance: 3 }
+            ]
+        },
+        {
+            id: 'elite',
+            name: 'High Roller',
+            price: 3000,
+            icon: '👑',
+            items: [
+                { ...skinsDatabase[7], chance: 42 },
+                { ...skinsDatabase[8], chance: 30 },
+                { ...skinsDatabase[10], chance: 17 },
+                { ...skinsDatabase[12], chance: 8 },
+                { ...skinsDatabase[14], chance: 3 }
+            ]
+        }
+    ];
+
+    let balance = 5000;
+    let inventory = [];
+    let selectedInvUid = null;
+    let balanceBet = 0;
+    let selectedTargetId = null;
+    let isUpgrading = false;
+
+    let selectedCase = null;
+    let isSpinning = false;
+    let lastWonItem = null;
+    let contractSelectedUids = [];
+
+    const CIRCUMFERENCE = 2 * Math.PI * 108; // 678.58
+
+    function init() {
+        const savedBal = localStorage.getItem('armscase_upg_bal');
+        const savedInv = localStorage.getItem('armscase_upg_inv');
+        if (savedBal !== null) balance = parseInt(savedBal, 10);
+        if (savedInv !== null) {
+            inventory = JSON.parse(savedInv);
+        } else {
+            // Стартовые скины для теста апгрейдера
+            inventory = [
+                { ...skinsDatabase[3], uid: 101 },
+                { ...skinsDatabase[5], uid: 102 },
+                { ...skinsDatabase[6], uid: 103 }
+            ];
+        }
+        initLiveFeed();
+        updateAllUI();
+        renderCases();
+    }
+
+    function saveState() {
+        localStorage.setItem('armscase_upg_bal', balance);
+        localStorage.setItem('armscase_upg_inv', JSON.stringify(inventory));
+    }
+
+    function updateAllUI() {
+        document.getElementById('balance').textContent = balance;
+        document.getElementById('invCount').textContent = inventory.length;
+        const slider = document.getElementById('balanceBetSlider');
+        slider.max = balance;
+        if (balanceBet > balance) {
+            balanceBet = balance;
+            slider.value = balanceBet;
+        }
+        document.getElementById('balanceBetVal').textContent = balanceBet;
+
+        renderUpgradeInventory();
+        renderTargetCatalog();
+        updateUpgraderArena();
+        renderContractUI();
+        saveState();
+    }
+
+    function addBalance() {
+        balance += 1000;
+        updateAllUI();
+    }
+
+    function switchTab(tabName) {
+        if (isUpgrading || isSpinning) return;
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
+        document.querySelectorAll('.tab-content').forEach(s => s.classList.add('hidden'));
+        document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+    }
+
+    // Лента живых апгрейдов
+    function initLiveFeed() {
+        const feed = document.getElementById('liveFeed');
+        const names = ['S1mple_Fan', 'KiberKot', 'NikoCS', 'DropHunter', 'Viper22', 'ShadowStep', 'AceKing'];
+        let html = '';
+        for (let i = 0; i < 8; i++) {
+            const skin = skinsDatabase[Math.floor(Math.random() * 11) + 4];
+            const user = names[Math.floor(Math.random() * names.length)];
+            const mult = (Math.random() * 6 + 1.5).toFixed(2);
+            html += `
+                <div class="feed-item rarity-border-${skin.rarity}">
+                    <span class="feed-icon">${skin.icon}</span>
+                    <div class="feed-info">
+                        <div class="feed-skin">${skin.name}</div>
+                        <div class="feed-meta">${user} • x${mult}</div>
+                    </div>
+                </div>
+            `;
+        }
+        feed.innerHTML = html;
+    }
+
+    function pushToLiveFeed(skin, mult) {
+        const feed = document.getElementById('liveFeed');
+        const el = document.createElement('div');
+        el.className = `feed-item rarity-border-${skin.rarity}`;
+        el.innerHTML = `
+            <span class="feed-icon">${skin.icon}</span>
+            <div class="feed-info">
+                <div class="feed-skin">${skin.name}</div>
+                <div class="feed-meta">Вы • x${mult}</div>
+            </div>
+        `;
+        feed.prepend(el);
+        if (feed.children.length > 10) feed.lastChild.remove();
+    }
+
+    // --- ЛОГИКА АПГРЕЙДЕРА ---
+    function getSelectedBetItem() {
+        return inventory.find(i => i.uid === selectedInvUid) || null;
+    }
+
+    function getSelectedTargetItem() {
+        return skinsDatabase.find(s => s.id === selectedTargetId) || null;
+    }
+
+    function getTotalBet() {
+        const item = getSelectedBetItem();
+        return (item ? item.price : 0) + balanceBet;
+    }
+
+    function toggleBetItem(uid) {
+        if (isUpgrading) return;
+        selectedInvUid = (selectedInvUid === uid) ? null : uid;
+        updateAllUI();
+    }
+
+    function onBalanceSliderChange(val) {
+        if (isUpgrading) return;
+        balanceBet = parseInt(val, 10) || 0;
+        updateAllUI();
+    }
+
+    function setBalanceBetPercent(pct) {
+        if (isUpgrading) return;
+        balanceBet = Math.floor((balance * pct) / 100 / 50) * 50;
+        if (pct === 100) balanceBet = balance;
+        document.getElementById('balanceBetSlider').value = balanceBet;
+        updateAllUI();
+    }
+
+    function selectTargetItem(id) {
+        if (isUpgrading) return;
+        selectedTargetId = (selectedTargetId === id) ? null : id;
+        updateAllUI();
+    }
+
+    function selectByMultiplier(mult) {
+        if (isUpgrading) return;
+        const bet = getTotalBet();
+        if (bet <= 0) {
+            alert('Сначала выберите скин из инвентаря или задайте ставку балансом!');
+            return;
+        }
+        const desiredPrice = bet * mult;
+        let closest = skinsDatabase[0];
+        let minDiff = Infinity;
+        for (const skin of skinsDatabase) {
+            if (skin.price > bet) {
+                const diff = Math.abs(skin.price - desiredPrice);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    closest = skin;
+                }
+            }
+        }
+        selectedTargetId = closest.id;
+        updateAllUI();
+    }
+
+    function calculateChance(bet, targetPrice) {
+        if (bet <= 0 || targetPrice <= 0 || targetPrice <= bet) return 0;
+        // Формула апгрейдера: RTP 95%, максимум 75%
+        let rawChance = (bet / targetPrice) * 95;
+        if (rawChance > 75) rawChance = 75;
+        if (rawChance < 1) rawChance = 1;
+        return parseFloat(rawChance.toFixed(2));
+    }
+
+    function updateUpgraderArena() {
+        const betItem = getSelectedBetItem();
+        const targetItem = getSelectedTargetItem();
+        const totalBet = getTotalBet();
+
+        // Отрисовка левого слота
+        const betVisual = document.getElementById('betVisual');
+        if (betItem) {
+            betVisual.innerHTML = `
+                <div class="selected-card rarity-glow-${betItem.rarity}">
+                    <div class="big-icon">${betItem.icon}</div>
+                    <div class="sel-name">${betItem.name}</div>
+                    <div class="sel-price">${betItem.price} ₽</div>
+                </div>
+            `;
+        } else if (balanceBet > 0) {
+            betVisual.innerHTML = `
+                <div class="selected-card rarity-glow-green">
+                    <div class="big-icon">💵</div>
+                    <div class="sel-name">Ставка балансом</div>
+                    <div class="sel-price">${balanceBet} ₽</div>
+                </div>
+            `;
+        } else {
+            betVisual.innerHTML = `<div class="slot-placeholder">Выберите скин из инвентаря или добавьте баланс</div>`;
+        }
+        document.getElementById('totalBetAmount').textContent = `${totalBet} ₽`;
+
+        // Отрисовка правого слота
+        const targetVisual = document.getElementById('targetVisual');
+        if (targetItem) {
+            targetVisual.innerHTML = `
+                <div class="selected-card rarity-glow-${targetItem.rarity}">
+                    <div class="big-icon">${targetItem.icon}</div>
+                    <div class="sel-name">${targetItem.name}</div>
+                    <div class="sel-price">${targetItem.price} ₽</div>
+                </div>
+            `;
+            document.getElementById('targetAmount').textContent = `${targetItem.price} ₽`;
+        } else {
+            targetVisual.innerHTML = `<div class="slot-placeholder">Выберите желаемый предмет справа снизу</div>`;
+            document.getElementById('targetAmount').textContent = `0 ₽`;
+        }
+
+        // Расчёт колеса
+        const sector = document.getElementById('wheelSector');
+        const chanceEl = document.getElementById('chanceDisplay');
+        const multEl = document.getElementById('multiplierDisplay');
+        const btn = document.getElementById('upgradeBtn');
+
+        if (totalBet > 0 && targetItem && targetItem.price > totalBet) {
+            const chance = calculateChance(totalBet, targetItem.price);
+            const mult = (targetItem.price / totalBet).toFixed(2);
+            const dash = (chance / 100) * CIRCUMFERENCE;
+            sector.setAttribute('stroke-dasharray', `${dash} ${CIRCUMFERENCE}`);
+            chanceEl.textContent = `${chance.toFixed(2)}%`;
+            multEl.textContent = `x${mult}`;
+            btn.disabled = false;
+        } else {
+            sector.setAttribute('stroke-dasharray', `0 ${CIRCUMFERENCE}`);
+            chanceEl.textContent = `0.00%`;
+            multEl.textContent = `x0.00`;
+            btn.disabled = true;
+        }
+    }
+
+    function startUpgrade() {
+        if (isUpgrading) return;
+        const betItem = getSelectedBetItem();
+        const targetItem = getSelectedTargetItem();
+        const totalBet = getTotalBet();
+        if (!targetItem || totalBet <= 0 || targetItem.price <= totalBet) return;
+
+        const chance = calculateChance(totalBet, targetItem.price);
+        const mult = (targetItem.price / totalBet).toFixed(2);
+
+        // Списание ставки
+        if (balanceBet > 0) balance -= balanceBet;
+        if (betItem) {
+            inventory = inventory.filter(i => i.uid !== betItem.uid);
+            selectedInvUid = null;
+        }
+        balanceBet = 0;
+        document.getElementById('balanceBetSlider').value = 0;
+        updateAllUI();
+
+        isUpgrading = true;
+        document.getElementById('upgradeBtn').disabled = true;
+        const statusEl = document.getElementById('wheelStatus');
+        statusEl.textContent = 'КРУТИМ...';
+        statusEl.className = 'wheel-status';
+
+        // Определяем результат (0..100%)
+        const roll = Math.random() * 100;
+        const isWin = roll <= chance;
+
+        // Вычисляем угол остановки стрелки (0..360 градусов)
+        const winAngle = (chance / 100) * 360;
+        let targetDeg;
+        if (isWin) {
+            // Остановка внутри зелёного сектора (с небольшим отступом от краёв)
+            const margin = Math.min(3, winAngle * 0.15);
+            targetDeg = margin + Math.random() * Math.max(1, winAngle - margin * 2);
+        } else {
+            // Остановка вне зелёного сектора
+            const loseSpan = 360 - winAngle;
+            const margin = Math.min(3, loseSpan * 0.1);
+            targetDeg = winAngle + margin + Math.random() * Math.max(1, loseSpan - margin * 2);
+        }
+
+        const pointer = document.getElementById('wheelPointer');
+        pointer.style.transition = 'none';
+        pointer.style.transform = 'rotate(0deg)';
+
+        const totalRotation = 360 * 6 + targetDeg; // 6 полных оборотов + целевой угол
+
+        setTimeout(() => {
+            pointer.style.transition = 'transform 4s cubic-bezier(0.1, 0.85, 0.18, 1)';
+            pointer.style.transform = `rotate(${totalRotation}deg)`;
+        }, 40);
+
+        setTimeout(() => {
+            isUpgrading = false;
+            if (isWin) {
+                statusEl.textContent = 'УСПЕШНЫЙ АПГРЕЙД!';
+                statusEl.className = 'wheel-status status-win';
+                inventory.unshift({ ...targetItem, uid: Date.now() });
+                pushToLiveFeed(targetItem, mult);
+            } else {
+                statusEl.textContent = 'НЕ ПОВЕЗЛО';
+                statusEl.className = 'wheel-status status-lose';
+            }
+            updateAllUI();
+        }, 4150);
+    }
+
+    function renderUpgradeInventory() {
+        const grid = document.getElementById('upgradeInvGrid');
+        if (inventory.length === 0) {
+            grid.innerHTML = '<div class="empty-msg">Инвентарь пуст. Откройте кейс или используйте ставку балансом.</div>';
+            return;
+        }
+        grid.innerHTML = inventory.map(item => {
+            const isSelected = item.uid === selectedInvUid ? 'is-selected' : '';
+            return `
+                <div class="skin-card rarity-border-${item.rarity} ${isSelected}" onclick="toggleBetItem(${item.uid})">
+                    <div class="skin-price-tag">${item.price} ₽</div>
+                    <div class="skin-icon">${item.icon}</div>
+                    <div class="skin-title">${item.name}</div>
+                    <button class="btn-sell-mini" onclick="event.stopPropagation(); sellSingleInv(${item.uid})">Продать</button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function sellSingleInv(uid) {
+        if (isUpgrading) return;
+        const idx = inventory.findIndex(i => i.uid === uid);
+        if (idx !== -1) {
+            if (selectedInvUid === uid) selectedInvUid = null;
+            balance += inventory[idx].price;
+            inventory.splice(idx, 1);
+            updateAllUI();
+        }
+    }
+
+    function sellAllInventory() {
+        if (isUpgrading || inventory.length === 0) return;
+        const total = inventory.reduce((s, i) => s + i.price, 0);
+        balance += total;
+        inventory = [];
+        selectedInvUid = null;
+        updateAllUI();
+    }
+
+    function renderTargetCatalog() {
+        const grid = document.getElementById('targetCatalogGrid');
+        const query = document.getElementById('searchTarget').value.toLowerCase();
+        const sort = document.getElementById('sortTarget').value;
+        const totalBet = getTotalBet();
+
+        let filtered = skinsDatabase.filter(s => s.name.toLowerCase().includes(query));
+        filtered.sort((a, b) => sort === 'asc' ? a.price - b.price : b.price - a.price);
+
+        grid.innerHTML = filtered.map(skin => {
+            const isSelected = skin.id === selectedTargetId ? 'is-selected-target' : '';
+            const disabled = (totalBet > 0 && skin.price <= totalBet) ? 'is-disabled' : '';
+            return `
+                <div class="skin-card rarity-border-${skin.rarity} ${isSelected} ${disabled}" onclick="selectTargetItem('${skin.id}')">
+                    <div class="skin-price-tag">${skin.price} ₽</div>
+                    <div class="skin-icon">${skin.icon}</div>
+                    <div class="skin-title">${skin.name}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // --- ЛОГИКА КЕЙСОВ ---
+    function renderCases() {
+        const grid = document.getElementById('casesGrid');
+        grid.innerHTML = casesData.map(c => `
+            <div class="case-card" onclick="selectCase('${c.id}')">
+                <div class="case-icon">${c.icon}</div>
+                <h3>${c.name}</h3>
+                <div class="case-price">${c.price} ₽</div>
+            </div>
+        `).join('');
+    }
+
+    function selectCase(id) {
+        if (isSpinning) return;
+        selectedCase = casesData.find(c => c.id === id);
+        document.getElementById('rouletteSection').classList.remove('hidden');
+        document.getElementById('winBanner').classList.add('hidden');
+        document.getElementById('currentCaseTitle').textContent = selectedCase.name;
+        document.getElementById('spinPrice').textContent = selectedCase.price;
+        generateTrack(null);
+    }
+
+    function closeRoulette() {
+        if (isSpinning) return;
+        document.getElementById('rouletteSection').classList.add('hidden');
+    }
+
+    function getRandomCaseItem(items) {
+        const total = items.reduce((s, i) => s + i.chance, 0);
+        let r = Math.random() * total;
+        for (const item of items) {
+            if (r < item.chance) return item;
+            r -= item.chance;
+        }
+        return items[0];
+    }
+
+    function generateTrack(winItem) {
+        const track = document.getElementById('rouletteTrack');
+        track.style.transition = 'none';
+        track.style.transform = 'translateX(0px)';
+        let html = '';
+        for (let i = 0; i < 45; i++) {
+            const item = (i === 38 && winItem) ? winItem : getRandomCaseItem(selectedCase.items);
+            html += `
+                <div class="roulette-item rarity-border-${item.rarity}">
+                    <div class="item-icon">${item.icon}</div>
+                    <div class="item-name">${item.name}</div>
+                </div>
+            `;
+        }
+        track.innerHTML = html;
+    }
+
+    function spinCase() {
+        if (isSpinning || !selectedCase) return;
+        if (balance < selectedCase.price) {
+            alert('Недостаточно средств!');
+            return;
+        }
+        balance -= selectedCase.price;
+        updateAllUI();
+        isSpinning = true;
+        document.getElementById('spinBtn').disabled = true;
+        document.getElementById('winBanner').classList.add('hidden');
+
+        lastWonItem = getRandomCaseItem(selectedCase.items);
+        generateTrack(lastWonItem);
+
+        const track = document.getElementById('rouletteTrack');
+        const cardWidth = 150;
+        const center = document.querySelector('.roulette-wrapper').offsetWidth / 2;
+        const offset = Math.floor(Math.random() * 70) - 35;
+        const pos = (38 * cardWidth) - center + 75 + offset;
+
+        setTimeout(() => {
+            track.style.transition = 'transform 4s cubic-bezier(0.12, 0.8, 0.2, 1)';
+            track.style.transform = `translateX(-${pos}px)`;
+        }, 40);
+
+        setTimeout(() => {
+            isSpinning = false;
+            document.getElementById('spinBtn').disabled = false;
+            document.getElementById('wonItemName').textContent = lastWonItem.name;
+            document.getElementById('wonItemPrice').textContent = lastWonItem.price;
+            document.getElementById('winBanner').classList.remove('hidden');
+        }, 4150);
+    }
+
+    function keepCaseItem() {
+        if (!lastWonItem) return;
+        inventory.unshift({ ...lastWonItem, uid: Date.now() });
+        lastWonItem = null;
+        document.getElementById('winBanner').classList.add('hidden');
+        updateAllUI();
+        switchTab('upgrade');
+    }
+
+    function sellCaseItem() {
+        if (!lastWonItem) return;
+        balance += lastWonItem.price;
+        lastWonItem = null;
+        document.getElementById('winBanner').classList.add('hidden');
+        updateAllUI();
+    }
+
+    // --- ЛОГИКА КОНТРАКТОВ ---
+    function toggleContractItem(uid) {
+        const idx = contractSelectedUids.indexOf(uid);
+        if (idx !== -1) {
+            contractSelectedUids.splice(idx, 1);
+        } else if (contractSelectedUids.length < 10) {
+            contractSelectedUids.push(uid);
+        }
+        renderContractUI();
+    }
+
+    function renderContractUI() {
+        contractSelectedUids = contractSelectedUids.filter(uid => inventory.some(i => i.uid === uid));
+        const slotsEl = document.getElementById('contractSlots');
+        let slotsHtml = '';
+        let sum = 0;
+
+        for (let i = 0; i < 10; i++) {
+            const uid = contractSelectedUids[i];
+            const item = inventory.find(x => x.uid === uid);
+            if (item) {
+                sum += item.price;
+                slotsHtml += `<div class="c-slot filled" onclick="toggleContractItem(${item.uid})">${item.icon}<span>${item.price}₽</span></div>`;
+            } else {
+                slotsHtml += `<div class="c-slot">${i + 1}</div>`;
+            }
+        }
+        slotsEl.innerHTML = slotsHtml;
+        document.getElementById('contractCount').textContent = contractSelectedUids.length;
+        document.getElementById('contractSum').textContent = `${sum} ₽`;
+        document.getElementById('craftBtn').disabled = contractSelectedUids.length < 3;
+
+        const invGrid = document.getElementById('contractInvGrid');
+        invGrid.innerHTML = inventory.map(item => {
+            const active = contractSelectedUids.includes(item.uid) ? 'is-selected' : '';
+            return `
+                <div class="skin-card rarity-border-${item.rarity} ${active}" onclick="toggleContractItem(${item.uid})">
+                    <div class="skin-price-tag">${item.price} ₽</div>
+                    <div class="skin-icon">${item.icon}</div>
+                    <div class="skin-title">${item.name}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function executeContract() {
+        if (contractSelectedUids.length < 3) return;
+        let sum = 0;
+        contractSelectedUids.forEach(uid => {
+            const item = inventory.find(i => i.uid === uid);
+            if (item) sum += item.price;
+        });
+
+        inventory = inventory.filter(i => !contractSelectedUids.includes(i.uid));
+        contractSelectedUids = [];
+
+        const rewardTarget = sum * (0.6 + Math.random() * 1.6);
+        let best = skinsDatabase[0];
+        let minDiff = Infinity;
+        for (const s of skinsDatabase) {
+            const diff = Math.abs(s.price - rewardTarget);
+            if (diff < minDiff) {
+                minDiff = diff;
+                best = s;
+            }
+        }
+
+        inventory.unshift({ ...best, uid: Date.now() });
+        alert(`Контракт выполнен! Вы получили: ${best.name} (${best.price} ₽)`);
+        updateAllUI();
+    }
+
+    init();
+</script>
+</body>
+</html>
